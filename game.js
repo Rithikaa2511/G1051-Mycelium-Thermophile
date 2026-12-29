@@ -156,17 +156,18 @@
       ],
     },
     {
-      name: 'Level 3: Magma Chamber',
-      hint: 'Navigate the Abyssal Labyrinth! Avoid Magma Hazards and collect all 9 Nutrients.',
+      name: 'Level 3: Thermophile Master',
+      hint: 'Final Challenge: Manage limited vents, dodge Magma & Dormant Spores, balance Chute B, and reach 90 kW!',
       start: { x: 95, y: 120 },
       core: { x: 995, y: 520, r: 36 },
+      decoyCore: { x: 960, y: 130, r: 32, charged: false },
       energyRequired: 90,
       heatDrain: 5.4,
       vents: [
-        { x: 95, y: 120, r: 70 },
-        { x: 330, y: 470, r: 68 },
-        { x: 550, y: 160, r: 68 },
-        { x: 770, y: 380, r: 70 },
+        { x: 95, y: 120, r: 70, charges: 3 },
+        { x: 330, y: 470, r: 68, charges: 3 },
+        { x: 550, y: 160, r: 68, charges: 3 },
+        { x: 770, y: 380, r: 70, charges: 3 },
       ],
       coldZones: [
         { x: 280, y: 230, r: 78 },
@@ -178,6 +179,11 @@
         { x: 420, y: 330, r: 38, pulse: 1.2 },
         { x: 680, y: 240, r: 36, pulse: 2.1 },
         { x: 690, y: 520, r: 40, pulse: 0.8 },
+      ],
+      dormantSpores: [
+        { x: 240, y: 340, vx: 80, vy: 0, minX: 140, maxX: 360, r: 18 },
+        { x: 620, y: 320, vx: 0, vy: 85, minY: 200, maxY: 460, r: 18 },
+        { x: 860, y: 290, vx: 75, vy: 0, minX: 760, maxX: 980, r: 18 },
       ],
       nutrients: [
         { x: 140, y: 360 },
