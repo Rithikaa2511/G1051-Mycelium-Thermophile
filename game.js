@@ -122,17 +122,17 @@
     },
     {
       name: 'Level 2: Spore Circuit',
-      hint: 'Spore Circuit: Avoid moving Dormant Spores, energize 60 kW, and choose the true Exit Chute!',
+      hint: 'Spore Circuit: Limited vent charges! Energize Chute B first (30 kW), then reach Chute A (60 kW)!',
       start: { x: 95, y: 520 },
       core: { x: 990, y: 120, r: 34 },
-      decoyCore: { x: 990, y: 500, r: 32 },
+      decoyCore: { x: 990, y: 500, r: 32, charged: false },
       energyRequired: 60,
       heatDrain: 4.2,
       vents: [
-        { x: 95, y: 520, r: 72 },
-        { x: 380, y: 340, r: 70 },
-        { x: 710, y: 460, r: 72 },
-        { x: 810, y: 180, r: 68 },
+        { x: 95, y: 520, r: 72, charges: 3 },
+        { x: 380, y: 340, r: 70, charges: 3 },
+        { x: 710, y: 460, r: 72, charges: 3 },
+        { x: 810, y: 180, r: 68, charges: 3 },
       ],
       coldZones: [
         { x: 240, y: 410, r: 82 },
@@ -144,6 +144,7 @@
       dormantSpores: [
         { x: 340, y: 180, vx: 65, vy: 0, minX: 250, maxX: 520, r: 18 },
         { x: 740, y: 300, vx: 0, vy: 70, minY: 190, maxY: 420, r: 18 },
+        { x: 520, y: 400, vx: 75, vy: 0, minX: 400, maxX: 680, r: 16 },
       ],
       nutrients: [
         { x: 210, y: 220 },
@@ -306,6 +307,9 @@
       collected: false,
       bob: Math.random() * Math.PI * 2,
     }));
+
+    // Reset decoyCore charged state on level load
+    if (activeLevel.decoyCore) activeLevel.decoyCore.charged = false;
 
     particles = [];
     heatPulses = [];
@@ -555,9 +559,21 @@
       }
     }
 
-    // Check Exit Door (Win) - requires all nutrients AND sufficient converted energy
+    // Balance energy with Secondary Output Chute (Chute B) if present
+    if (activeLevel.decoyCore && !activeLevel.decoyCore.charged && energy >= 30) {
+      const dc = activeLevel.decoyCore;
+      if (Math.hypot(player.x - dc.x, player.y - dc.y) < dc.r + player.radius) {
+        dc.charged = true;
+        score += 150;
+        sfx.collect();
+        spawnParticles(dc.x, dc.y, '#38f2d8', 18);
+      }
+    }
+
+    // Check Exit Door (Win) - requires all nutrients, sufficient converted energy, and Chute B balanced if present
     const allCollected = nutrients.every((n) => n.collected);
-    const doorOpen = allCollected && energy >= activeLevel.energyRequired;
+    const chuteBalanced = !activeLevel.decoyCore || activeLevel.decoyCore.charged;
+    const doorOpen = allCollected && chuteBalanced && energy >= activeLevel.energyRequired;
     const core = activeLevel.core;
     if (doorOpen && Math.hypot(player.x - core.x, player.y - core.y) < core.r + player.radius) {
       score += 300 + Math.round(player.heat * 2);
@@ -758,27 +774,28 @@
       }
     }
 
-    // Competing Output Chute (Decoy)
+    // Secondary Output Chute (Chute B)
     if (activeLevel.decoyCore) {
       const dc = activeLevel.decoyCore;
       ctx.save();
       ctx.beginPath();
       ctx.arc(dc.x, dc.y, dc.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 77, 109, 0.12)';
+      ctx.fillStyle = dc.charged ? 'rgba(56, 242, 216, 0.22)' : 'rgba(255, 190, 66, 0.14)';
       ctx.fill();
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = 'rgba(255, 77, 109, 0.55)';
+      ctx.strokeStyle = dc.charged ? '#38f2d8' : '#ffbe42';
       ctx.stroke();
-      ctx.fillStyle = '#ff4d6d';
+      ctx.fillStyle = dc.charged ? '#38f2d8' : '#ffbe42';
       ctx.font = 'bold 10px Segoe UI, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('DEAD CHUTE', dc.x, dc.y + 4);
+      ctx.fillText(dc.charged ? 'CHUTE B: OK' : 'CHUTE B (30kW)', dc.x, dc.y + 4);
       ctx.restore();
     }
 
     // Geothermal Core / Exit Door (opens with sufficient converted energy)
     const allCollected = nutrients.every((n) => n.collected);
-    const doorOpen = allCollected && energy >= activeLevel.energyRequired;
+    const chuteBalanced = !activeLevel.decoyCore || activeLevel.decoyCore.charged;
+    const doorOpen = allCollected && chuteBalanced && energy >= activeLevel.energyRequired;
     const core = activeLevel.core;
     ctx.save();
     if (doorOpen) {
@@ -975,6 +992,8 @@
     if (e.code === 'KeyE' && gameState === 'playing' && activeLevel) {
       for (const v of activeLevel.vents) {
         if (Math.hypot(player.x - v.x, player.y - v.y) < v.r) {
+          if (v.charges !== undefined && v.charges <= 0) continue;
+          if (v.charges !== undefined) v.charges -= 1;
           player.heat = Math.min(100, player.heat + 25);
           player.biomass = Math.min(100, player.biomass + 10);
           score += 50;
