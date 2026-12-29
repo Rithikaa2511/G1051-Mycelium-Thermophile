@@ -251,6 +251,19 @@ body {
   transform: scale(1.06);
 }
 
+.network-pill {
+  border-color: rgba(167, 139, 250, 0.3);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+}
+
+.network-pill.linked {
+  border-color: rgba(167, 139, 250, 0.9);
+  box-shadow:
+    0 0 16px rgba(167, 139, 250, 0.65),
+    inset 0 0 10px rgba(167, 139, 250, 0.25);
+  transform: scale(1.05);
+}
+
 .score-pill {
   border-color: rgba(255, 190, 66, 0.25);
 }

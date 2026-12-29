@@ -12,6 +12,8 @@
   const nutrientsValue = document.getElementById('nutrients-value');
   const energyValue = document.getElementById('energy-value');
   const energyPill = document.querySelector('.energy-pill');
+  const networkValue = document.getElementById('network-value');
+  const networkPill = document.querySelector('.network-pill');
   const scoreValue = document.getElementById('score-value');
   const statusHint = document.getElementById('status-hint');
   const thermalStatus = document.getElementById('thermal-status');
@@ -334,6 +336,10 @@
     biomassValue.textContent = `${Math.ceil(player.biomass)}%`;
     nutrientsValue.textContent = `${collected} / ${nutrients.length}`;
     if (energyValue) energyValue.textContent = `${Math.floor(energy)} kW`;
+    if (networkValue && nutrients.length > 0) {
+      const pct = Math.round((collected / nutrients.length) * 100);
+      networkValue.textContent = `${pct}%`;
+    }
     scoreValue.textContent = score;
 
     if (thermalStatus) {
@@ -519,6 +525,10 @@
         player.heat = Math.min(100, player.heat + 12);
         sfx.collect();
         spawnParticles(n.x, n.y, '#38f2d8', 16);
+        if (networkPill) {
+          networkPill.classList.add('linked');
+          setTimeout(() => networkPill.classList.remove('linked'), 320);
+        }
       }
     }
 
@@ -717,6 +727,26 @@
     ctx.textAlign = 'center';
     ctx.fillText(allCollected ? 'CORE OPEN' : 'LOCKED', core.x, core.y + 4);
     ctx.restore();
+
+    // Interconnected Hyphae Pathways between connected thermophile nodes
+    const connectedNodes = nutrients.filter((n) => n.collected);
+    if (connectedNodes.length > 0) {
+      ctx.save();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.55)';
+      ctx.shadowColor = '#a78bfa';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(activeLevel.start.x, activeLevel.start.y);
+      for (const cn of connectedNodes) {
+        ctx.lineTo(cn.x, cn.y);
+      }
+      if (allCollected) {
+        ctx.lineTo(core.x, core.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Nutrients
     for (const n of nutrients) {
