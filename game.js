@@ -212,6 +212,8 @@
   let nutrients = [];
   let particles = [];
   let spores = [];
+  let bgMushrooms = [];
+  let bgRoots = [];
 
   // Input State
   const keys = {};
@@ -226,14 +228,44 @@
 
   function initAmbientSpores() {
     spores = [];
-    for (let i = 0; i < 45; i++) {
+    const sporeColors = ['56, 242, 216', '167, 139, 250', '255, 190, 66'];
+    for (let i = 0; i < 65; i++) {
       spores.push({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
-        r: 1 + Math.random() * 2.2,
+        r: 1 + Math.random() * 2.6,
         vx: (Math.random() - 0.5) * 14,
-        vy: -6 - Math.random() * 14,
-        alpha: 0.2 + Math.random() * 0.5,
+        vy: -5 - Math.random() * 14,
+        alpha: 0.18 + Math.random() * 0.55,
+        phase: Math.random() * Math.PI * 2,
+        color: sporeColors[i % sporeColors.length],
+      });
+    }
+
+    // Decorative glowing background mushrooms
+    bgMushrooms = [];
+    const mushColors = ['#38f2d8', '#a78bfa', '#ffbe42'];
+    for (let i = 0; i < 14; i++) {
+      const fromTop = i % 3 === 0;
+      bgMushrooms.push({
+        x: 45 + (i * (canvas.width - 90)) / 13 + (Math.random() - 0.5) * 30,
+        y: fromTop ? 16 + Math.random() * 18 : canvas.height - 12 - Math.random() * 18,
+        scale: 0.65 + Math.random() * 0.7,
+        flip: fromTop ? -1 : 1,
+        color: mushColors[i % mushColors.length],
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    // Animated hanging/rising underground roots
+    bgRoots = [];
+    for (let i = 0; i < 16; i++) {
+      bgRoots.push({
+        x: 30 + (i * (canvas.width - 60)) / 15 + (Math.random() - 0.5) * 25,
+        len: 45 + Math.random() * 75,
+        fromTop: i % 2 === 0,
+        phase: Math.random() * Math.PI * 2,
+        width: 1.5 + Math.random() * 2,
       });
     }
   }
@@ -481,12 +513,23 @@
   }
 
   function draw() {
-    // Deep cavern background
-    ctx.fillStyle = '#060a12';
+    // Deep cavern atmospheric gradient
+    const bgGrad = ctx.createRadialGradient(
+      canvas.width * 0.5,
+      canvas.height * 0.45,
+      60,
+      canvas.width * 0.5,
+      canvas.height * 0.5,
+      canvas.width * 0.75
+    );
+    bgGrad.addColorStop(0, '#0c1626');
+    bgGrad.addColorStop(0.55, '#070d18');
+    bgGrad.addColorStop(1, '#03060c');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Subtle hex/grid pattern
-    ctx.strokeStyle = 'rgba(56, 242, 216, 0.035)';
+    ctx.strokeStyle = 'rgba(56, 242, 216, 0.03)';
     ctx.lineWidth = 1;
     const gridSize = 48;
     for (let x = 0; x < canvas.width; x += gridSize) {
@@ -502,11 +545,56 @@
       ctx.stroke();
     }
 
-    // Ambient spores
-    for (const s of spores) {
-      ctx.fillStyle = `rgba(56, 242, 216, ${s.alpha})`;
+    // Animated underground roots
+    for (const r of bgRoots) {
+      const sway = Math.sin(elapsed * 1.1 + r.phase) * 10;
+      const startY = r.fromTop ? 0 : canvas.height;
+      const endY = r.fromTop ? r.len : canvas.height - r.len;
+      ctx.strokeStyle = 'rgba(72, 118, 136, 0.22)';
+      ctx.lineWidth = r.width;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.moveTo(r.x, startY);
+      ctx.quadraticCurveTo(r.x + sway * 0.6, (startY + endY) * 0.5, r.x + sway, endY);
+      ctx.stroke();
+    }
+
+    // Glowing background mushrooms
+    for (const m of bgMushrooms) {
+      const glow = 0.55 + Math.sin(elapsed * 2 + m.phase) * 0.25;
+      const capY = m.y - 18 * m.scale * m.flip;
+
+      // Soft ambient halo
+      const halo = ctx.createRadialGradient(m.x, capY, 2, m.x, capY, 34 * m.scale);
+      halo.addColorStop(0, m.color + '44');
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(m.x, capY, 34 * m.scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stem
+      ctx.strokeStyle = 'rgba(180, 220, 230, 0.35)';
+      ctx.lineWidth = 2.5 * m.scale;
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(m.x, capY);
+      ctx.stroke();
+
+      // Cap
+      ctx.globalAlpha = glow;
+      ctx.fillStyle = m.color;
+      ctx.beginPath();
+      ctx.ellipse(m.x, capY, 12 * m.scale, 6.5 * m.scale, 0, Math.PI, Math.PI * 2, m.flip < 0);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // Magical floating spores
+    for (const s of spores) {
+      const driftX = s.x + Math.sin(elapsed * 1.5 + s.phase) * 4;
+      ctx.fillStyle = `rgba(${s.color}, ${s.alpha})`;
+      ctx.beginPath();
+      ctx.arc(driftX, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
