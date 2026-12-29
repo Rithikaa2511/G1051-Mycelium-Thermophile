@@ -102,27 +102,22 @@
   // 3 Playable Levels
   const LEVELS = [
     {
-      name: 'Level 1: Crustal Fissure',
-      hint: 'Absorb all 5 glowing Nutrients, stay warm near orange Thermal Vents, then reach the Core.',
+      name: 'Level 1: Fungal Awakening',
+      hint: 'Tutorial: Press [E] near orange Heat Sources to absorb heat, [Space] to release & convert 30 kW Energy, then reach the Exit!',
       start: { x: 110, y: 320 },
-      core: { x: 980, y: 320, r: 34 },
+      core: { x: 960, y: 320, r: 36 },
       energyRequired: 30,
-      heatDrain: 3.2,
+      heatDrain: 1.6,
       vents: [
-        { x: 110, y: 320, r: 75 },
-        { x: 460, y: 180, r: 75 },
-        { x: 640, y: 460, r: 80 },
+        { x: 180, y: 320, r: 85 },
+        { x: 560, y: 320, r: 85 },
       ],
-      coldZones: [
-        { x: 520, y: 320, r: 70 },
-      ],
+      coldZones: [],
       magma: [],
       nutrients: [
-        { x: 280, y: 200 },
-        { x: 460, y: 180 },
-        { x: 520, y: 470 },
-        { x: 750, y: 210 },
-        { x: 840, y: 410 },
+        { x: 350, y: 240 },
+        { x: 560, y: 320 },
+        { x: 760, y: 240 },
       ],
     },
     {
