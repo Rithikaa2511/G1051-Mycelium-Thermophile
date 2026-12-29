@@ -6,6 +6,7 @@
   const levelSubtitle = document.getElementById('level-subtitle');
   const heatBar = document.getElementById('heat-bar');
   const heatValue = document.getElementById('heat-value');
+  const heatCard = document.querySelector('.heat-card');
   const biomassBar = document.getElementById('biomass-bar');
   const biomassValue = document.getElementById('biomass-value');
   const nutrientsValue = document.getElementById('nutrients-value');
@@ -71,6 +72,9 @@
     }
     collect() {
       this.playTone(520, 0.14, 'triangle', 0.1, 880);
+    }
+    absorbHeat() {
+      this.playTone(330, 0.18, 'sine', 0.1, 660);
     }
     surge() {
       this.playTone(220, 0.18, 'sine', 0.07, 440);
@@ -638,8 +642,9 @@
     // Thermal Vents
     for (const v of activeLevel.vents) {
       const pulse = 1 + Math.sin(elapsed * 3) * 0.06;
+      const nearVent = Math.hypot(player.x - v.x, player.y - v.y) < v.r;
       const grad = ctx.createRadialGradient(v.x, v.y, 6, v.x, v.y, v.r * pulse);
-      grad.addColorStop(0, 'rgba(255, 190, 66, 0.42)');
+      grad.addColorStop(0, nearVent ? 'rgba(255, 190, 66, 0.62)' : 'rgba(255, 190, 66, 0.42)');
       grad.addColorStop(0.55, 'rgba(255, 138, 61, 0.16)');
       grad.addColorStop(1, 'rgba(255, 138, 61, 0)');
       ctx.fillStyle = grad;
@@ -651,6 +656,13 @@
       ctx.beginPath();
       ctx.arc(v.x, v.y, 8, 0, Math.PI * 2);
       ctx.fill();
+
+      if (nearVent && gameState === 'playing') {
+        ctx.fillStyle = '#ffbe42';
+        ctx.font = 'bold 11px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('[E] ABSORB HEAT', v.x, v.y - 16);
+      }
     }
 
     // Magma Hazards
@@ -791,6 +803,23 @@
     if (e.code === 'Space' && gameState === 'playing') {
       e.preventDefault();
       sfx.surge();
+    }
+    if (e.code === 'KeyE' && gameState === 'playing' && activeLevel) {
+      for (const v of activeLevel.vents) {
+        if (Math.hypot(player.x - v.x, player.y - v.y) < v.r) {
+          player.heat = Math.min(100, player.heat + 25);
+          player.biomass = Math.min(100, player.biomass + 10);
+          score += 50;
+          sfx.absorbHeat();
+          spawnParticles(v.x, v.y, '#ffbe42', 18);
+          if (heatCard) {
+            heatCard.classList.add('absorbing');
+            setTimeout(() => heatCard.classList.remove('absorbing'), 320);
+          }
+          updateHUD(true, false);
+          break;
+        }
+      }
     }
     if (e.code === 'KeyP') {
       togglePause();
