@@ -106,6 +106,7 @@
       hint: 'Absorb all 5 glowing Nutrients, stay warm near orange Thermal Vents, then reach the Core.',
       start: { x: 110, y: 320 },
       core: { x: 980, y: 320, r: 34 },
+      energyRequired: 30,
       heatDrain: 3.2,
       vents: [
         { x: 110, y: 320, r: 75 },
@@ -129,6 +130,7 @@
       hint: 'Cold Zones drain heat fast! Use Thermal Vents as stepping stones and avoid the Magma pocket.',
       start: { x: 95, y: 520 },
       core: { x: 990, y: 120, r: 34 },
+      energyRequired: 60,
       heatDrain: 4.5,
       vents: [
         { x: 95, y: 520, r: 72 },
@@ -160,6 +162,7 @@
       hint: 'Navigate the Abyssal Labyrinth! Avoid Magma Hazards and collect all 9 Nutrients.',
       start: { x: 95, y: 120 },
       core: { x: 995, y: 520, r: 36 },
+      energyRequired: 90,
       heatDrain: 5.4,
       vents: [
         { x: 95, y: 120, r: 70 },
@@ -532,10 +535,11 @@
       }
     }
 
-    // Check Core (Win)
+    // Check Exit Door (Win) - requires all nutrients AND sufficient converted energy
     const allCollected = nutrients.every((n) => n.collected);
+    const doorOpen = allCollected && energy >= activeLevel.energyRequired;
     const core = activeLevel.core;
-    if (allCollected && Math.hypot(player.x - core.x, player.y - core.y) < core.r + player.radius) {
+    if (doorOpen && Math.hypot(player.x - core.x, player.y - core.y) < core.r + player.radius) {
       score += 300 + Math.round(player.heat * 2);
       sfx.win();
       gameState = 'win';
@@ -710,22 +714,36 @@
       ctx.fill();
     }
 
-    // Geothermal Core (Goal)
+    // Geothermal Core / Exit Door (opens with sufficient converted energy)
     const allCollected = nutrients.every((n) => n.collected);
+    const doorOpen = allCollected && energy >= activeLevel.energyRequired;
     const core = activeLevel.core;
     ctx.save();
+    if (doorOpen) {
+      const openPulse = (elapsed * 2) % 1;
+      ctx.strokeStyle = `rgba(56, 242, 216, ${1 - openPulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(core.x, core.y, core.r + openPulse * 24, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.beginPath();
     ctx.arc(core.x, core.y, core.r + Math.sin(elapsed * 4) * 3, 0, Math.PI * 2);
-    ctx.fillStyle = allCollected ? 'rgba(56, 242, 216, 0.25)' : 'rgba(138, 163, 184, 0.12)';
+    ctx.fillStyle = doorOpen ? 'rgba(56, 242, 216, 0.32)' : 'rgba(138, 163, 184, 0.12)';
     ctx.fill();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = allCollected ? '#38f2d8' : '#52657a';
+    ctx.strokeStyle = doorOpen ? '#38f2d8' : '#52657a';
     ctx.stroke();
 
-    ctx.fillStyle = allCollected ? '#38f2d8' : '#52657a';
+    ctx.fillStyle = doorOpen ? '#38f2d8' : '#8aa3b8';
     ctx.font = 'bold 11px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(allCollected ? 'CORE OPEN' : 'LOCKED', core.x, core.y + 4);
+    const doorLabel = doorOpen
+      ? 'EXIT OPEN'
+      : allCollected
+      ? `NEED ${activeLevel.energyRequired} kW`
+      : 'LOCKED';
+    ctx.fillText(doorLabel, core.x, core.y + 4);
     ctx.restore();
 
     // Interconnected Hyphae Pathways between connected thermophile nodes
