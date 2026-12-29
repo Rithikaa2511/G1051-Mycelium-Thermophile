@@ -11,6 +11,7 @@
   const nutrientsValue = document.getElementById('nutrients-value');
   const scoreValue = document.getElementById('score-value');
   const statusHint = document.getElementById('status-hint');
+  const thermalStatus = document.getElementById('thermal-status');
 
   // Overlays & Buttons
   const overlays = {
@@ -264,7 +265,7 @@
 
     particles = [];
     initAmbientSpores();
-    updateHUD();
+    updateHUD(inVent, inCold);
   }
 
   function spawnParticles(x, y, color, count = 14) {
@@ -284,7 +285,7 @@
     }
   }
 
-  function updateHUD() {
+  function updateHUD(inVent = false, inCold = false) {
     const collected = nutrients.filter((n) => n.collected).length;
     heatBar.style.width = `${Math.max(0, Math.min(100, player.heat))}%`;
     heatValue.textContent = `${Math.ceil(player.heat)}%`;
@@ -292,6 +293,23 @@
     biomassValue.textContent = `${Math.ceil(player.biomass)}%`;
     nutrientsValue.textContent = `${collected} / ${nutrients.length}`;
     scoreValue.textContent = score;
+
+    if (thermalStatus) {
+      thermalStatus.classList.remove('optimal', 'warming', 'chilled', 'critical');
+      if (player.heat <= 25 || player.biomass <= 30) {
+        thermalStatus.textContent = 'CRITICAL';
+        thermalStatus.classList.add('critical');
+      } else if (inVent) {
+        thermalStatus.textContent = 'WARMING';
+        thermalStatus.classList.add('warming');
+      } else if (inCold) {
+        thermalStatus.textContent = 'CHILLED';
+        thermalStatus.classList.add('chilled');
+      } else {
+        thermalStatus.textContent = 'OPTIMAL';
+        thermalStatus.classList.add('optimal');
+      }
+    }
   }
 
   function update(dt) {
@@ -459,7 +477,7 @@
       showOverlay('lose');
     }
 
-    updateHUD();
+    updateHUD(inVent, inCold);
   }
 
   function draw() {

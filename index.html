@@ -11,41 +11,47 @@
     <!-- Top Dashboard HUD -->
     <header class="hud-bar">
       <div class="hud-brand">
-        <span class="brand-dot"></span>
+        <div class="brand-orb">
+          <span class="brand-dot"></span>
+          <span class="brand-ring"></span>
+        </div>
         <div>
           <h1>MYCELIUM THERMOPHILE</h1>
-          <p id="level-subtitle">Level 1: Crustal Fissure</p>
+          <div class="brand-meta">
+            <p id="level-subtitle">Level 1: Crustal Fissure</p>
+            <span id="thermal-status" class="status-chip optimal">OPTIMAL</span>
+          </div>
         </div>
       </div>
 
       <div class="hud-stats">
-        <div class="stat-card">
+        <div class="stat-card heat-card">
           <div class="stat-label">
-            <span>THERMAL HEAT</span>
-            <span id="heat-value">100%</span>
+            <span class="label-title">🔥 THERMAL HEAT</span>
+            <span id="heat-value" class="stat-number">100%</span>
           </div>
           <div class="progress-track">
             <div id="heat-bar" class="progress-fill heat-fill" style="width: 100%"></div>
           </div>
         </div>
 
-        <div class="stat-card">
+        <div class="stat-card biomass-card">
           <div class="stat-label">
-            <span>BIOMASS</span>
-            <span id="biomass-value">100%</span>
+            <span class="label-title">🧬 BIOMASS</span>
+            <span id="biomass-value" class="stat-number">100%</span>
           </div>
           <div class="progress-track">
             <div id="biomass-bar" class="progress-fill biomass-fill" style="width: 100%"></div>
           </div>
         </div>
 
-        <div class="stat-pill">
-          <span class="pill-label">NUTRIENTS</span>
+        <div class="stat-pill nutrients-pill">
+          <span class="pill-label">✨ NUTRIENTS</span>
           <span id="nutrients-value" class="pill-value">0 / 5</span>
         </div>
 
-        <div class="stat-pill">
-          <span class="pill-label">SCORE</span>
+        <div class="stat-pill score-pill">
+          <span class="pill-label">⚡ SCORE</span>
           <span id="score-value" class="pill-value">0</span>
         </div>
       </div>
