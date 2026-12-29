@@ -451,6 +451,12 @@ kbd {
   color: var(--accent-cyan);
 }
 
+.level-btn.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
 .modal-actions {
   display: flex;
   gap: 10px;

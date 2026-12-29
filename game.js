@@ -191,6 +191,8 @@
   ];
 
   // Game State
+  const STORAGE_KEY = 'mycelium_thermophile_unlocked';
+  let unlockedLevel = Number(localStorage.getItem(STORAGE_KEY) || 0);
   let currentLevelIndex = 0;
   let selectedMenuLevel = 0;
   let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'win' | 'lose'
@@ -538,6 +540,11 @@
       score += 300 + Math.round(player.heat * 2);
       sfx.win();
       gameState = 'win';
+      if (currentLevelIndex + 1 > unlockedLevel && currentLevelIndex + 1 < LEVELS.length) {
+        unlockedLevel = currentLevelIndex + 1;
+        localStorage.setItem(STORAGE_KEY, String(unlockedLevel));
+        syncLevelButtons();
+      }
       if (currentLevelIndex < LEVELS.length - 1) {
         winTitle.textContent = 'LEVEL COMPLETE';
         btnNextLevel.textContent = 'NEXT LEVEL';
@@ -965,13 +972,27 @@
     }
   }
 
+  function syncLevelButtons() {
+    levelBtns.forEach((btn) => {
+      const idx = Number(btn.dataset.level);
+      const isLocked = idx > unlockedLevel;
+      btn.disabled = isLocked;
+      btn.classList.toggle('locked', isLocked);
+      const baseText = LEVELS[idx].name.replace(/^Level \d+:\s*/, `${idx + 1}. `);
+      btn.textContent = isLocked ? `🔒 ${baseText}` : baseText;
+    });
+  }
+
   levelBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.disabled) return;
       levelBtns.forEach((b) => b.classList.remove('selected'));
       btn.classList.add('selected');
       selectedMenuLevel = Number(btn.dataset.level);
     });
   });
+
+  syncLevelButtons();
 
   btnStart.addEventListener('click', () => {
     score = 0;
