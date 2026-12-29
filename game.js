@@ -392,9 +392,25 @@
       player.angle = Math.atan2(dy, dx);
     }
 
-    // Thermal Surge (Space)
+    // Smooth velocity-based keyboard movement
+    const accel = 950;
+    const damping = 0.86;
     const surging = (keys['Space'] || keys['ShiftLeft']) && player.heat > 15 && len > 0;
-    const currentSpeed = surging ? player.speed * 1.55 : player.speed;
+    const maxSpeed = surging ? player.speed * 1.55 : player.speed;
+
+    if (len > 0) {
+      player.vx += dx * accel * dt;
+      player.vy += dy * accel * dt;
+      const spd = Math.hypot(player.vx, player.vy);
+      if (spd > maxSpeed) {
+        player.vx = (player.vx / spd) * maxSpeed;
+        player.vy = (player.vy / spd) * maxSpeed;
+      }
+    } else {
+      player.vx *= Math.pow(damping, dt * 60);
+      player.vy *= Math.pow(damping, dt * 60);
+    }
+
     if (surging) {
       player.heat -= 14 * dt;
       if (Math.random() < 0.35) {
@@ -402,8 +418,8 @@
       }
     }
 
-    player.x += dx * currentSpeed * dt;
-    player.y += dy * currentSpeed * dt;
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
 
     // Keep inside cavern bounds
     const pad = 18;
@@ -714,20 +730,35 @@
       ctx.restore();
     }
 
-    // Player Hypha Tip
+    // Glowing Blue Circular Player Character
     ctx.save();
     const blink = player.invulnTimer > 0 && Math.floor(elapsed * 16) % 2 === 0;
     if (!blink) {
-      ctx.shadowColor = '#ffbe42';
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = '#e8f4f8';
+      const auraGrad = ctx.createRadialGradient(
+        player.x,
+        player.y,
+        player.radius * 0.4,
+        player.x,
+        player.y,
+        player.radius * 2.4
+      );
+      auraGrad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
+      auraGrad.addColorStop(1, 'rgba(25, 181, 254, 0)');
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.radius * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = '#19b5fe';
       ctx.beginPath();
       ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#38f2d8';
+      ctx.fillStyle = '#e0f7ff';
       ctx.beginPath();
-      ctx.arc(player.x, player.y, player.radius * 0.55, 0, Math.PI * 2);
+      ctx.arc(player.x, player.y, player.radius * 0.5, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
