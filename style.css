@@ -421,34 +421,37 @@ kbd {
 }
 
 .level-select {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
   margin-bottom: 20px;
-  flex-wrap: wrap;
 }
 
 .level-btn {
-  padding: 7px 12px;
-  border-radius: 8px;
+  padding: 12px 10px;
+  border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
   color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.18s ease;
+  text-align: center;
 }
 
-.level-btn:hover {
+.level-btn:hover:not(:disabled) {
   border-color: var(--accent-cyan);
   color: var(--text-main);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(56, 242, 216, 0.18);
 }
 
 .level-btn.selected {
   background: rgba(56, 242, 216, 0.16);
   border-color: var(--accent-cyan);
   color: var(--accent-cyan);
+  box-shadow: 0 0 16px rgba(56, 242, 216, 0.28);
 }
 
 .level-btn.locked {
