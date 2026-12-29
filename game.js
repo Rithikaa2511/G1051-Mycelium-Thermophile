@@ -14,6 +14,8 @@
   const energyPill = document.querySelector('.energy-pill');
   const networkValue = document.getElementById('network-value');
   const networkPill = document.querySelector('.network-pill');
+  const embersValue = document.getElementById('embers-value');
+  const timerValue = document.getElementById('timer-value');
   const scoreValue = document.getElementById('score-value');
   const statusHint = document.getElementById('status-hint');
   const thermalStatus = document.getElementById('thermal-status');
@@ -94,6 +96,24 @@
     lose() {
       this.playTone(260, 0.22, 'sawtooth', 0.08, 130);
       setTimeout(() => this.playTone(130, 0.35, 'sawtooth', 0.08, 80), 180);
+    }
+    startMusic() {
+      if (!this.enabled || this.musicTimer) return;
+      this.init();
+      const notes = [110, 130.81, 146.83, 164.81, 196];
+      let step = 0;
+      this.musicTimer = setInterval(() => {
+        if (!this.enabled || gameState !== 'playing') return;
+        const freq = notes[step % notes.length];
+        this.playTone(freq, 0.9, 'sine', 0.025);
+        step++;
+      }, 1100);
+    }
+    stopMusic() {
+      if (this.musicTimer) {
+        clearInterval(this.musicTimer);
+        this.musicTimer = null;
+      }
     }
   }
 
@@ -207,6 +227,8 @@
   let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'win' | 'lose'
   let score = 0;
   let energy = 0;
+  let embers = 0;
+  let levelTime = 0;
   let lastTime = 0;
   let elapsed = 0;
 
@@ -319,6 +341,8 @@
 
     particles = [];
     heatPulses = [];
+    levelTime = 0;
+    embers = 0;
     initAmbientSpores();
     updateHUD(inVent, inCold);
   }
@@ -352,6 +376,12 @@
       const pct = Math.round((collected / nutrients.length) * 100);
       networkValue.textContent = `${pct}%`;
     }
+    if (embersValue) embersValue.textContent = embers;
+    if (timerValue) {
+      const mins = String(Math.floor(levelTime / 60)).padStart(2, '0');
+      const secs = String(Math.floor(levelTime % 60)).padStart(2, '0');
+      timerValue.textContent = `${mins}:${secs}`;
+    }
     scoreValue.textContent = score;
 
     if (thermalStatus) {
@@ -374,6 +404,7 @@
 
   function update(dt) {
     elapsed += dt;
+    levelTime += dt;
 
     // Update ambient spores
     for (const s of spores) {
@@ -1002,6 +1033,7 @@
           if (v.charges !== undefined) v.charges -= 1;
           player.heat = Math.min(100, player.heat + 25);
           player.biomass = Math.min(100, player.biomass + 10);
+          embers += 1;
           score += 50;
           sfx.absorbHeat();
           spawnParticles(v.x, v.y, '#ffbe42', 18);
@@ -1083,6 +1115,7 @@
     score = 0;
     loadLevel(selectedMenuLevel);
     gameState = 'playing';
+    sfx.startMusic();
     showOverlay(null);
   });
 
