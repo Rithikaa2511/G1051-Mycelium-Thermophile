@@ -10,6 +10,8 @@
   const biomassBar = document.getElementById('biomass-bar');
   const biomassValue = document.getElementById('biomass-value');
   const nutrientsValue = document.getElementById('nutrients-value');
+  const energyValue = document.getElementById('energy-value');
+  const energyPill = document.querySelector('.energy-pill');
   const scoreValue = document.getElementById('score-value');
   const statusHint = document.getElementById('status-hint');
   const thermalStatus = document.getElementById('thermal-status');
@@ -193,6 +195,7 @@
   let selectedMenuLevel = 0;
   let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'win' | 'lose'
   let score = 0;
+  let energy = 0;
   let lastTime = 0;
   let elapsed = 0;
 
@@ -330,6 +333,7 @@
     biomassBar.style.width = `${Math.max(0, Math.min(100, player.biomass))}%`;
     biomassValue.textContent = `${Math.ceil(player.biomass)}%`;
     nutrientsValue.textContent = `${collected} / ${nutrients.length}`;
+    if (energyValue) energyValue.textContent = `${Math.floor(energy)} kW`;
     scoreValue.textContent = score;
 
     if (thermalStatus) {
@@ -371,11 +375,18 @@
       if (p.life <= 0) particles.splice(i, 1);
     }
 
-    // Update travelling orange heat pulses along fungal pathways
+    // Update travelling orange heat pulses along fungal pathways & convert to electrical energy
     for (let i = heatPulses.length - 1; i >= 0; i--) {
       const hp = heatPulses[i];
       hp.progress += dt * 42;
+      energy += 18 * dt;
+      if (energyPill && !energyPill.classList.contains('charging')) {
+        energyPill.classList.add('charging');
+        setTimeout(() => energyPill.classList.remove('charging'), 280);
+      }
       if (hp.progress >= player.trail.length - 1) {
+        energy += 25;
+        score += 40;
         heatPulses.splice(i, 1);
       }
     }
