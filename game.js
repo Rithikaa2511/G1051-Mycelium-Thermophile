@@ -218,6 +218,7 @@
   let spores = [];
   let bgMushrooms = [];
   let bgRoots = [];
+  let heatPulses = [];
 
   // Input State
   const keys = {};
@@ -300,6 +301,7 @@
     }));
 
     particles = [];
+    heatPulses = [];
     initAmbientSpores();
     updateHUD(inVent, inCold);
   }
@@ -367,6 +369,15 @@
       p.y += p.vy * dt;
       p.life -= dt;
       if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Update travelling orange heat pulses along fungal pathways
+    for (let i = heatPulses.length - 1; i >= 0; i--) {
+      const hp = heatPulses[i];
+      hp.progress += dt * 42;
+      if (hp.progress >= player.trail.length - 1) {
+        heatPulses.splice(i, 1);
+      }
     }
 
     if (player.invulnTimer > 0) player.invulnTimer -= dt;
@@ -775,6 +786,26 @@
     }
     ctx.restore();
 
+    // Travelling Orange Heat Energy along Fungal Pathways
+    for (const hp of heatPulses) {
+      const idx = Math.max(0, player.trail.length - 1 - Math.floor(hp.progress));
+      const pt = player.trail[idx];
+      if (!pt) continue;
+      ctx.save();
+      ctx.shadowColor = '#ff8a3d';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#ffbe42';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff8a3d';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.35;
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Particles
     for (const p of particles) {
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
@@ -802,7 +833,23 @@
     keys[e.code] = true;
     if (e.code === 'Space' && gameState === 'playing') {
       e.preventDefault();
-      sfx.surge();
+      if (player.heat >= 15) {
+        player.heat -= 15;
+        sfx.surge();
+        heatPulses.push({ progress: 0 });
+        spawnParticles(player.x, player.y, '#ff8a3d', 14);
+        // Energize nearby thermophile nutrient nodes
+        for (const n of nutrients) {
+          if (!n.collected && Math.hypot(player.x - n.x, player.y - n.y) < 70) {
+            n.collected = true;
+            score += 200;
+            player.biomass = Math.min(100, player.biomass + 18);
+            sfx.collect();
+            spawnParticles(n.x, n.y, '#ffbe42', 18);
+          }
+        }
+        updateHUD();
+      }
     }
     if (e.code === 'KeyE' && gameState === 'playing' && activeLevel) {
       for (const v of activeLevel.vents) {
