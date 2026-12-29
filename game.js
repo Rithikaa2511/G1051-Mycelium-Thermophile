@@ -121,12 +121,13 @@
       ],
     },
     {
-      name: 'Level 2: Permafrost Cavern',
-      hint: 'Cold Zones drain heat fast! Use Thermal Vents as stepping stones and avoid the Magma pocket.',
+      name: 'Level 2: Spore Circuit',
+      hint: 'Spore Circuit: Avoid moving Dormant Spores, energize 60 kW, and choose the true Exit Chute!',
       start: { x: 95, y: 520 },
       core: { x: 990, y: 120, r: 34 },
+      decoyCore: { x: 990, y: 500, r: 32 },
       energyRequired: 60,
-      heatDrain: 4.5,
+      heatDrain: 4.2,
       vents: [
         { x: 95, y: 520, r: 72 },
         { x: 380, y: 340, r: 70 },
@@ -135,12 +136,14 @@
       ],
       coldZones: [
         { x: 240, y: 410, r: 82 },
-        { x: 420, y: 150, r: 90 },
         { x: 580, y: 300, r: 85 },
-        { x: 880, y: 350, r: 80 },
       ],
       magma: [
-        { x: 560, y: 510, r: 36, pulse: 0 },
+        { x: 560, y: 510, r: 34, pulse: 0 },
+      ],
+      dormantSpores: [
+        { x: 340, y: 180, vx: 65, vy: 0, minX: 250, maxX: 520, r: 18 },
+        { x: 740, y: 300, vx: 0, vy: 70, minY: 190, maxY: 420, r: 18 },
       ],
       nutrients: [
         { x: 210, y: 220 },
@@ -148,7 +151,6 @@
         { x: 430, y: 540 },
         { x: 580, y: 140 },
         { x: 710, y: 460 },
-        { x: 850, y: 510 },
         { x: 810, y: 180 },
       ],
     },
@@ -516,6 +518,27 @@
       }
     }
 
+    // Moving Dormant Spore Dead-Ends
+    if (activeLevel.dormantSpores) {
+      for (const ds of activeLevel.dormantSpores) {
+        ds.x += (ds.vx || 0) * dt;
+        ds.y += (ds.vy || 0) * dt;
+        if (ds.minX !== undefined && (ds.x < ds.minX || ds.x > ds.maxX)) ds.vx *= -1;
+        if (ds.minY !== undefined && (ds.y < ds.minY || ds.y > ds.maxY)) ds.vy *= -1;
+
+        const dist = Math.hypot(player.x - ds.x, player.y - ds.y);
+        if (dist < ds.r + player.radius && player.invulnTimer <= 0) {
+          player.biomass -= 22;
+          player.invulnTimer = 0.65;
+          sfx.damage();
+          spawnParticles(player.x, player.y, '#94a3b8', 12);
+          const kAngle = Math.atan2(player.y - ds.y, player.x - ds.x);
+          player.x += Math.cos(kAngle) * 24;
+          player.y += Math.sin(kAngle) * 24;
+        }
+      }
+    }
+
     // Nutrient collection
     for (const n of nutrients) {
       if (!n.collected && Math.hypot(player.x - n.x, player.y - n.y) < n.r + player.radius + 6) {
@@ -714,6 +737,43 @@
       ctx.beginPath();
       ctx.arc(m.x, m.y, m.r * p, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Moving Dormant Spore Dead-Ends
+    if (activeLevel.dormantSpores) {
+      for (const ds of activeLevel.dormantSpores) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(100, 116, 139, 0.35)';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ds.x, ds.y, ds.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 9px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('DORMANT', ds.x, ds.y + 3);
+        ctx.restore();
+      }
+    }
+
+    // Competing Output Chute (Decoy)
+    if (activeLevel.decoyCore) {
+      const dc = activeLevel.decoyCore;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(dc.x, dc.y, dc.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 77, 109, 0.12)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(255, 77, 109, 0.55)';
+      ctx.stroke();
+      ctx.fillStyle = '#ff4d6d';
+      ctx.font = 'bold 10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('DEAD CHUTE', dc.x, dc.y + 4);
+      ctx.restore();
     }
 
     // Geothermal Core / Exit Door (opens with sufficient converted energy)
