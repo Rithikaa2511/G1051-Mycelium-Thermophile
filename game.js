@@ -1,0 +1,760 @@
+(() => {
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+
+  // HUD Elements
+  const levelSubtitle = document.getElementById('level-subtitle');
+  const heatBar = document.getElementById('heat-bar');
+  const heatValue = document.getElementById('heat-value');
+  const biomassBar = document.getElementById('biomass-bar');
+  const biomassValue = document.getElementById('biomass-value');
+  const nutrientsValue = document.getElementById('nutrients-value');
+  const scoreValue = document.getElementById('score-value');
+  const statusHint = document.getElementById('status-hint');
+
+  // Overlays & Buttons
+  const overlays = {
+    menu: document.getElementById('overlay-menu'),
+    pause: document.getElementById('overlay-pause'),
+    win: document.getElementById('overlay-win'),
+    lose: document.getElementById('overlay-lose'),
+  };
+
+  const btnStart = document.getElementById('btn-start');
+  const btnPause = document.getElementById('btn-pause');
+  const btnRestart = document.getElementById('btn-restart');
+  const btnSound = document.getElementById('btn-sound');
+  const btnResume = document.getElementById('btn-resume');
+  const btnMenu = document.getElementById('btn-menu');
+  const btnNextLevel = document.getElementById('btn-next-level');
+  const btnWinMenu = document.getElementById('btn-win-menu');
+  const btnRetry = document.getElementById('btn-retry');
+  const btnLoseMenu = document.getElementById('btn-lose-menu');
+  const levelBtns = document.querySelectorAll('.level-btn');
+
+  const winTitle = document.getElementById('win-title');
+  const winStats = document.getElementById('win-stats');
+  const loseReason = document.getElementById('lose-reason');
+
+  // Simple Web Audio Synthesizer
+  class SoundEngine {
+    constructor() {
+      this.enabled = true;
+      this.ctx = null;
+    }
+    init() {
+      if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+    playTone(freq, duration, type = 'sine', volume = 0.08, slideTo = null) {
+      if (!this.enabled) return;
+      this.init();
+      if (!this.ctx) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+      }
+      gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      osc.stop(this.ctx.currentTime + duration);
+    }
+    collect() {
+      this.playTone(520, 0.14, 'triangle', 0.1, 880);
+    }
+    surge() {
+      this.playTone(220, 0.18, 'sine', 0.07, 440);
+    }
+    damage() {
+      this.playTone(150, 0.22, 'sawtooth', 0.08, 70);
+    }
+    win() {
+      this.playTone(440, 0.18, 'triangle', 0.09);
+      setTimeout(() => this.playTone(554, 0.18, 'triangle', 0.09), 110);
+      setTimeout(() => this.playTone(659, 0.35, 'triangle', 0.1), 220);
+    }
+    lose() {
+      this.playTone(260, 0.22, 'sawtooth', 0.08, 130);
+      setTimeout(() => this.playTone(130, 0.35, 'sawtooth', 0.08, 80), 180);
+    }
+  }
+
+  const sfx = new SoundEngine();
+
+  // 3 Playable Levels
+  const LEVELS = [
+    {
+      name: 'Level 1: Crustal Fissure',
+      hint: 'Absorb all 5 glowing Nutrients, stay warm near orange Thermal Vents, then reach the Core.',
+      start: { x: 110, y: 320 },
+      core: { x: 980, y: 320, r: 34 },
+      heatDrain: 3.2,
+      vents: [
+        { x: 110, y: 320, r: 75 },
+        { x: 460, y: 180, r: 75 },
+        { x: 640, y: 460, r: 80 },
+      ],
+      coldZones: [
+        { x: 520, y: 320, r: 70 },
+      ],
+      magma: [],
+      nutrients: [
+        { x: 280, y: 200 },
+        { x: 460, y: 180 },
+        { x: 520, y: 470 },
+        { x: 750, y: 210 },
+        { x: 840, y: 410 },
+      ],
+    },
+    {
+      name: 'Level 2: Permafrost Cavern',
+      hint: 'Cold Zones drain heat fast! Use Thermal Vents as stepping stones and avoid the Magma pocket.',
+      start: { x: 95, y: 520 },
+      core: { x: 990, y: 120, r: 34 },
+      heatDrain: 4.5,
+      vents: [
+        { x: 95, y: 520, r: 72 },
+        { x: 380, y: 340, r: 70 },
+        { x: 710, y: 460, r: 72 },
+        { x: 810, y: 180, r: 68 },
+      ],
+      coldZones: [
+        { x: 240, y: 410, r: 82 },
+        { x: 420, y: 150, r: 90 },
+        { x: 580, y: 300, r: 85 },
+        { x: 880, y: 350, r: 80 },
+      ],
+      magma: [
+        { x: 560, y: 510, r: 36, pulse: 0 },
+      ],
+      nutrients: [
+        { x: 210, y: 220 },
+        { x: 380, y: 340 },
+        { x: 430, y: 540 },
+        { x: 580, y: 140 },
+        { x: 710, y: 460 },
+        { x: 850, y: 510 },
+        { x: 810, y: 180 },
+      ],
+    },
+    {
+      name: 'Level 3: Magma Chamber',
+      hint: 'Navigate the Abyssal Labyrinth! Avoid Magma Hazards and collect all 9 Nutrients.',
+      start: { x: 95, y: 120 },
+      core: { x: 995, y: 520, r: 36 },
+      heatDrain: 5.4,
+      vents: [
+        { x: 95, y: 120, r: 70 },
+        { x: 330, y: 470, r: 68 },
+        { x: 550, y: 160, r: 68 },
+        { x: 770, y: 380, r: 70 },
+      ],
+      coldZones: [
+        { x: 280, y: 230, r: 78 },
+        { x: 550, y: 390, r: 85 },
+        { x: 840, y: 150, r: 82 },
+      ],
+      magma: [
+        { x: 410, y: 130, r: 34, pulse: 0.5 },
+        { x: 420, y: 330, r: 38, pulse: 1.2 },
+        { x: 680, y: 240, r: 36, pulse: 2.1 },
+        { x: 690, y: 520, r: 40, pulse: 0.8 },
+      ],
+      nutrients: [
+        { x: 140, y: 360 },
+        { x: 240, y: 540 },
+        { x: 330, y: 470 },
+        { x: 430, y: 230 },
+        { x: 550, y: 160 },
+        { x: 550, y: 530 },
+        { x: 770, y: 130 },
+        { x: 770, y: 380 },
+        { x: 950, y: 280 },
+      ],
+    },
+  ];
+
+  // Game State
+  let currentLevelIndex = 0;
+  let selectedMenuLevel = 0;
+  let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'win' | 'lose'
+  let score = 0;
+  let lastTime = 0;
+  let elapsed = 0;
+
+  // Player & Mycelium Network
+  const player = {
+    x: 100,
+    y: 320,
+    vx: 0,
+    vy: 0,
+    angle: 0,
+    speed: 175,
+    radius: 10,
+    heat: 100,
+    biomass: 100,
+    trail: [],
+    branches: [],
+    invulnTimer: 0,
+  };
+
+  let activeLevel = null;
+  let nutrients = [];
+  let particles = [];
+  let spores = [];
+
+  // Input State
+  const keys = {};
+  const pointer = { active: false, x: 0, y: 0 };
+
+  function showOverlay(name) {
+    Object.values(overlays).forEach((el) => el.classList.remove('active'));
+    if (name && overlays[name]) {
+      overlays[name].classList.add('active');
+    }
+  }
+
+  function initAmbientSpores() {
+    spores = [];
+    for (let i = 0; i < 45; i++) {
+      spores.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 1 + Math.random() * 2.2,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -6 - Math.random() * 14,
+        alpha: 0.2 + Math.random() * 0.5,
+      });
+    }
+  }
+
+  function loadLevel(index) {
+    currentLevelIndex = index;
+    activeLevel = LEVELS[index];
+    levelSubtitle.textContent = activeLevel.name;
+    statusHint.textContent = activeLevel.hint;
+
+    player.x = activeLevel.start.x;
+    player.y = activeLevel.start.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.angle = 0;
+    player.heat = 100;
+    player.biomass = 100;
+    player.trail = [{ x: player.x, y: player.y }];
+    player.branches = [];
+    player.invulnTimer = 0;
+
+    nutrients = activeLevel.nutrients.map((n) => ({
+      x: n.x,
+      y: n.y,
+      r: 11,
+      collected: false,
+      bob: Math.random() * Math.PI * 2,
+    }));
+
+    particles = [];
+    initAmbientSpores();
+    updateHUD();
+  }
+
+  function spawnParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 30 + Math.random() * 90;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.5 + Math.random() * 0.4,
+        maxLife: 0.9,
+        color,
+        r: 2 + Math.random() * 2.5,
+      });
+    }
+  }
+
+  function updateHUD() {
+    const collected = nutrients.filter((n) => n.collected).length;
+    heatBar.style.width = `${Math.max(0, Math.min(100, player.heat))}%`;
+    heatValue.textContent = `${Math.ceil(player.heat)}%`;
+    biomassBar.style.width = `${Math.max(0, Math.min(100, player.biomass))}%`;
+    biomassValue.textContent = `${Math.ceil(player.biomass)}%`;
+    nutrientsValue.textContent = `${collected} / ${nutrients.length}`;
+    scoreValue.textContent = score;
+  }
+
+  function update(dt) {
+    elapsed += dt;
+
+    // Update ambient spores
+    for (const s of spores) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.y < -10) s.y = canvas.height + 10;
+      if (s.x < -10) s.x = canvas.width + 10;
+      if (s.x > canvas.width + 10) s.x = -10;
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+    // Steering input
+    let dx = 0;
+    let dy = 0;
+    if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+    if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+    if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+    if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+
+    if (dx === 0 && dy === 0 && pointer.active) {
+      const pdx = pointer.x - player.x;
+      const pdy = pointer.y - player.y;
+      const dist = Math.hypot(pdx, pdy);
+      if (dist > 8) {
+        dx = pdx / dist;
+        dy = pdy / dist;
+      }
+    }
+
+    const len = Math.hypot(dx, dy);
+    if (len > 0) {
+      dx /= len;
+      dy /= len;
+      player.angle = Math.atan2(dy, dx);
+    }
+
+    // Thermal Surge (Space)
+    const surging = (keys['Space'] || keys['ShiftLeft']) && player.heat > 15 && len > 0;
+    const currentSpeed = surging ? player.speed * 1.55 : player.speed;
+    if (surging) {
+      player.heat -= 14 * dt;
+      if (Math.random() < 0.35) {
+        spawnParticles(player.x, player.y, '#ffbe42', 1);
+      }
+    }
+
+    player.x += dx * currentSpeed * dt;
+    player.y += dy * currentSpeed * dt;
+
+    // Keep inside cavern bounds
+    const pad = 18;
+    player.x = Math.max(pad, Math.min(canvas.width - pad, player.x));
+    player.y = Math.max(pad, Math.min(canvas.height - pad, player.y));
+
+    // Record mycelium trail & organic branches
+    const lastPt = player.trail[player.trail.length - 1];
+    if (Math.hypot(player.x - lastPt.x, player.y - lastPt.y) > 8) {
+      player.trail.push({ x: player.x, y: player.y });
+      if (player.trail.length > 420) player.trail.shift();
+
+      if (Math.random() < 0.24) {
+        const branchAngle = player.angle + (Math.random() - 0.5) * 1.8;
+        const branchLen = 14 + Math.random() * 24;
+        player.branches.push({
+          x1: player.x,
+          y1: player.y,
+          x2: player.x + Math.cos(branchAngle) * branchLen,
+          y2: player.y + Math.sin(branchAngle) * branchLen,
+          alpha: 0.7,
+        });
+        if (player.branches.length > 140) player.branches.shift();
+      }
+    }
+
+    // Environmental effects: Thermal Vents
+    let inVent = false;
+    for (const v of activeLevel.vents) {
+      if (Math.hypot(player.x - v.x, player.y - v.y) < v.r) {
+        inVent = true;
+        player.heat = Math.min(100, player.heat + 26 * dt);
+        player.biomass = Math.min(100, player.biomass + 10 * dt);
+      }
+    }
+
+    // Cold Zones
+    let inCold = false;
+    for (const c of activeLevel.coldZones) {
+      if (Math.hypot(player.x - c.x, player.y - c.y) < c.r) {
+        inCold = true;
+        player.heat -= 18 * dt;
+      }
+    }
+
+    if (!inVent && !inCold) {
+      player.heat -= activeLevel.heatDrain * dt;
+    }
+
+    // Magma Hazards
+    for (const m of activeLevel.magma) {
+      const dist = Math.hypot(player.x - m.x, player.y - m.y);
+      if (dist < m.r + player.radius - 2 && player.invulnTimer <= 0) {
+        player.biomass -= 34;
+        player.invulnTimer = 0.75;
+        sfx.damage();
+        spawnParticles(player.x, player.y, '#ff4d6d', 16);
+        // Knockback
+        const kAngle = Math.atan2(player.y - m.y, player.x - m.x);
+        player.x += Math.cos(kAngle) * 28;
+        player.y += Math.sin(kAngle) * 28;
+      }
+    }
+
+    // Nutrient collection
+    for (const n of nutrients) {
+      if (!n.collected && Math.hypot(player.x - n.x, player.y - n.y) < n.r + player.radius + 6) {
+        n.collected = true;
+        score += 150;
+        player.biomass = Math.min(100, player.biomass + 18);
+        player.heat = Math.min(100, player.heat + 12);
+        sfx.collect();
+        spawnParticles(n.x, n.y, '#38f2d8', 16);
+      }
+    }
+
+    // Check Core (Win)
+    const allCollected = nutrients.every((n) => n.collected);
+    const core = activeLevel.core;
+    if (allCollected && Math.hypot(player.x - core.x, player.y - core.y) < core.r + player.radius) {
+      score += 300 + Math.round(player.heat * 2);
+      sfx.win();
+      gameState = 'win';
+      if (currentLevelIndex < LEVELS.length - 1) {
+        winTitle.textContent = 'LEVEL COMPLETE';
+        btnNextLevel.textContent = 'NEXT LEVEL';
+      } else {
+        winTitle.textContent = 'EXPEDITION COMPLETE!';
+        btnNextLevel.textContent = 'PLAY AGAIN';
+      }
+      winStats.textContent = `Total Score: ${score} • Remaining Heat: ${Math.ceil(player.heat)}%`;
+      showOverlay('win');
+    }
+
+    // Check Lose
+    if (player.heat <= 0 || player.biomass <= 0) {
+      loseReason.textContent =
+        player.heat <= 0
+          ? 'Thermal heat depleted in the cavern.'
+          : 'Biomass collapsed from magma damage.';
+      sfx.lose();
+      gameState = 'lose';
+      showOverlay('lose');
+    }
+
+    updateHUD();
+  }
+
+  function draw() {
+    // Deep cavern background
+    ctx.fillStyle = '#060a12';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle hex/grid pattern
+    ctx.strokeStyle = 'rgba(56, 242, 216, 0.035)';
+    ctx.lineWidth = 1;
+    const gridSize = 48;
+    for (let x = 0; x < canvas.width; x += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < canvas.height; y += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    }
+
+    // Ambient spores
+    for (const s of spores) {
+      ctx.fillStyle = `rgba(56, 242, 216, ${s.alpha})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (!activeLevel) return;
+
+    // Cold Zones
+    for (const c of activeLevel.coldZones) {
+      const grad = ctx.createRadialGradient(c.x, c.y, 10, c.x, c.y, c.r);
+      grad.addColorStop(0, 'rgba(76, 201, 240, 0.28)');
+      grad.addColorStop(0.7, 'rgba(76, 201, 240, 0.1)');
+      grad.addColorStop(1, 'rgba(76, 201, 240, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(76, 201, 240, 0.35)';
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r * 0.85, elapsed * 0.3, elapsed * 0.3 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Thermal Vents
+    for (const v of activeLevel.vents) {
+      const pulse = 1 + Math.sin(elapsed * 3) * 0.06;
+      const grad = ctx.createRadialGradient(v.x, v.y, 6, v.x, v.y, v.r * pulse);
+      grad.addColorStop(0, 'rgba(255, 190, 66, 0.42)');
+      grad.addColorStop(0.55, 'rgba(255, 138, 61, 0.16)');
+      grad.addColorStop(1, 'rgba(255, 138, 61, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(v.x, v.y, v.r * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ff8a3d';
+      ctx.beginPath();
+      ctx.arc(v.x, v.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Magma Hazards
+    for (const m of activeLevel.magma) {
+      const p = 1 + Math.sin(elapsed * 4 + m.pulse) * 0.08;
+      const grad = ctx.createRadialGradient(m.x, m.y, 4, m.x, m.y, m.r * p);
+      grad.addColorStop(0, '#ffbe42');
+      grad.addColorStop(0.45, '#ff4d6d');
+      grad.addColorStop(1, 'rgba(255, 77, 109, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r * p, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Geothermal Core (Goal)
+    const allCollected = nutrients.every((n) => n.collected);
+    const core = activeLevel.core;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(core.x, core.y, core.r + Math.sin(elapsed * 4) * 3, 0, Math.PI * 2);
+    ctx.fillStyle = allCollected ? 'rgba(56, 242, 216, 0.25)' : 'rgba(138, 163, 184, 0.12)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = allCollected ? '#38f2d8' : '#52657a';
+    ctx.stroke();
+
+    ctx.fillStyle = allCollected ? '#38f2d8' : '#52657a';
+    ctx.font = 'bold 11px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(allCollected ? 'CORE OPEN' : 'LOCKED', core.x, core.y + 4);
+    ctx.restore();
+
+    // Nutrients
+    for (const n of nutrients) {
+      if (n.collected) continue;
+      const bobY = n.y + Math.sin(elapsed * 3.5 + n.bob) * 4;
+      ctx.shadowColor = '#38f2d8';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#38f2d8';
+      ctx.beginPath();
+      ctx.arc(n.x, bobY, n.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(n.x - 3, bobY - 3, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Mycelium Branches
+    ctx.lineWidth = 1.6;
+    for (const b of player.branches) {
+      ctx.strokeStyle = `rgba(56, 242, 216, ${b.alpha * 0.45})`;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+    }
+
+    // Main Mycelium Trail
+    if (player.trail.length > 1) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = '#38f2d8';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(56, 242, 216, 0.78)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(player.trail[0].x, player.trail[0].y);
+      for (let i = 1; i < player.trail.length; i++) {
+        ctx.lineTo(player.trail[i].x, player.trail[i].y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Player Hypha Tip
+    ctx.save();
+    const blink = player.invulnTimer > 0 && Math.floor(elapsed * 16) % 2 === 0;
+    if (!blink) {
+      ctx.shadowColor = '#ffbe42';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#e8f4f8';
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#38f2d8';
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.radius * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function loop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
+    lastTime = timestamp;
+
+    if (gameState === 'playing') {
+      update(dt);
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Event Listeners
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'Space' && gameState === 'playing') {
+      e.preventDefault();
+      sfx.surge();
+    }
+    if (e.code === 'KeyP') {
+      togglePause();
+    }
+    if (e.code === 'KeyR' && (gameState === 'playing' || gameState === 'paused')) {
+      loadLevel(currentLevelIndex);
+      gameState = 'playing';
+      showOverlay(null);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+
+  function updatePointer(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    pointer.x = (e.clientX - rect.left) * scaleX;
+    pointer.y = (e.clientY - rect.top) * scaleY;
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    pointer.active = true;
+    updatePointer(e);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (pointer.active) updatePointer(e);
+  });
+  window.addEventListener('pointerup', () => {
+    pointer.active = false;
+  });
+
+  function togglePause() {
+    if (gameState === 'playing') {
+      gameState = 'paused';
+      showOverlay('pause');
+    } else if (gameState === 'paused') {
+      gameState = 'playing';
+      showOverlay(null);
+    }
+  }
+
+  levelBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      levelBtns.forEach((b) => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedMenuLevel = Number(btn.dataset.level);
+    });
+  });
+
+  btnStart.addEventListener('click', () => {
+    score = 0;
+    loadLevel(selectedMenuLevel);
+    gameState = 'playing';
+    showOverlay(null);
+  });
+
+  btnPause.addEventListener('click', togglePause);
+  btnResume.addEventListener('click', togglePause);
+
+  btnRestart.addEventListener('click', () => {
+    if (gameState === 'menu') return;
+    loadLevel(currentLevelIndex);
+    gameState = 'playing';
+    showOverlay(null);
+  });
+
+  btnSound.addEventListener('click', () => {
+    sfx.enabled = !sfx.enabled;
+    btnSound.textContent = sfx.enabled ? '🔊' : '🔇';
+  });
+
+  function goToMenu() {
+    gameState = 'menu';
+    showOverlay('menu');
+  }
+
+  btnMenu.addEventListener('click', goToMenu);
+  btnWinMenu.addEventListener('click', goToMenu);
+  btnLoseMenu.addEventListener('click', goToMenu);
+
+  btnNextLevel.addEventListener('click', () => {
+    if (currentLevelIndex < LEVELS.length - 1) {
+      loadLevel(currentLevelIndex + 1);
+    } else {
+      score = 0;
+      loadLevel(0);
+    }
+    gameState = 'playing';
+    showOverlay(null);
+  });
+
+  btnRetry.addEventListener('click', () => {
+    loadLevel(currentLevelIndex);
+    gameState = 'playing';
+    showOverlay(null);
+  });
+
+  // Boot
+  loadLevel(0);
+  requestAnimationFrame(loop);
+})();

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mycelium Thermophile — Bioluminescent Geothermal Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <!-- Top Dashboard HUD -->
+    <header class="hud-bar">
+      <div class="hud-brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>MYCELIUM THERMOPHILE</h1>
+          <p id="level-subtitle">Level 1: Crustal Fissure</p>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-card">
+          <div class="stat-label">
+            <span>THERMAL HEAT</span>
+            <span id="heat-value">100%</span>
+          </div>
+          <div class="progress-track">
+            <div id="heat-bar" class="progress-fill heat-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label">
+            <span>BIOMASS</span>
+            <span id="biomass-value">100%</span>
+          </div>
+          <div class="progress-track">
+            <div id="biomass-bar" class="progress-fill biomass-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="stat-pill">
+          <span class="pill-label">NUTRIENTS</span>
+          <span id="nutrients-value" class="pill-value">0 / 5</span>
+        </div>
+
+        <div class="stat-pill">
+          <span class="pill-label">SCORE</span>
+          <span id="score-value" class="pill-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-sound" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Pause Game" aria-label="Pause Game">⏸</button>
+        <button id="btn-restart" class="icon-btn" title="Restart Level" aria-label="Restart Level">↻</button>
+      </div>
+    </header>
+
+    <!-- Main Canvas Stage -->
+    <main class="stage-wrapper">
+      <canvas id="game-canvas" width="1100" height="640"></canvas>
+
+      <!-- Start / Menu Overlay -->
+      <div id="overlay-menu" class="overlay active">
+        <div class="modal-card">
+          <div class="badge">PHASE 1 • 3 PLAYABLE LEVELS</div>
+          <h2>MYCELIUM THERMOPHILE</h2>
+          <p class="modal-desc">
+            Guide a bioluminescent thermophilic mycelium through deep geothermal caverns.
+            Absorb <strong>Nutrients</strong>, stay warm near <strong>Thermal Vents</strong>,
+            avoid freezing <strong>Cold Zones</strong> and <strong>Magma Hazards</strong>,
+            and connect to the <strong>Geothermal Core</strong>.
+          </p>
+          <div class="controls-grid">
+            <div class="control-item"><kbd>W A S D</kbd> / <kbd>Arrows</kbd> Steer</div>
+            <div class="control-item"><kbd>Mouse</kbd> / <kbd>Touch</kbd> Guide Tip</div>
+            <div class="control-item"><kbd>Space</kbd> Thermal Surge</div>
+            <div class="control-item"><kbd>P</kbd> Pause • <kbd>R</kbd> Restart</div>
+          </div>
+          <div class="level-select">
+            <button class="level-btn selected" data-level="0">1. Crustal Fissure</button>
+            <button class="level-btn" data-level="1">2. Permafrost Cavern</button>
+            <button class="level-btn" data-level="2">3. Magma Chamber</button>
+          </div>
+          <button id="btn-start" class="primary-btn">START EXPEDITION</button>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="overlay-pause" class="overlay">
+        <div class="modal-card compact">
+          <h2>EXPEDITION PAUSED</h2>
+          <p class="modal-desc">Your hyphal network is resting in stasis.</p>
+          <div class="modal-actions">
+            <button id="btn-resume" class="primary-btn">RESUME</button>
+            <button id="btn-menu" class="secondary-btn">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Complete Overlay -->
+      <div id="overlay-win" class="overlay">
+        <div class="modal-card compact">
+          <div class="badge success">CORE CONNECTED</div>
+          <h2 id="win-title">LEVEL COMPLETE</h2>
+          <p id="win-stats" class="modal-desc">Score: 0</p>
+          <div class="modal-actions">
+            <button id="btn-next-level" class="primary-btn">NEXT LEVEL</button>
+            <button id="btn-win-menu" class="secondary-btn">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="overlay-lose" class="overlay">
+        <div class="modal-card compact">
+          <div class="badge danger">NETWORK DORMANT</div>
+          <h2 id="lose-title">HYPHA COLLAPSED</h2>
+          <p id="lose-reason" class="modal-desc">Thermal energy depleted in the cavern.</p>
+          <div class="modal-actions">
+            <button id="btn-retry" class="primary-btn">RETRY LEVEL</button>
+            <button id="btn-lose-menu" class="secondary-btn">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Status Footer -->
+    <footer class="footer-bar">
+      <span id="status-hint">Tip: Stay near orange Thermal Vents to recharge heat. Press Space for a speed surge!</span>
+      <span class="footer-right">Mycelium Thermophile v1.0</span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
